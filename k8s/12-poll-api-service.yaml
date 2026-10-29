@@ -1,0 +1,27 @@
+# Лабораторна робота №3, пункт 4c: Service для poll-api.
+#
+# Тип ClusterIP: назовні сервіс не випускаємо — весь зовнішній трафік
+# проходить через frontend (nginx), який проксіює /api/polls сюди.
+# Саме цей Service балансує запити між репліками пода, що й показує
+# демонстрація масштабування (пункт 6b).
+apiVersion: v1
+kind: Service
+metadata:
+  name: poll-api
+  namespace: surveyservice
+  labels:
+    app.kubernetes.io/name: poll-api
+    app.kubernetes.io/component: backend
+    app.kubernetes.io/part-of: surveyservice
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: poll-api
+  ports:
+    - name: http
+      # Порт 3001 збігається з тим, що очікує nginx.conf
+      # (upstream poll_api { server poll-api:3001; }) — завдяки цьому той
+      # самий образ frontend працює і в docker compose, і в Kubernetes
+      port: 3001
+      targetPort: http
+      protocol: TCP

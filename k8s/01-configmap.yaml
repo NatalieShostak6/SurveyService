@@ -1,0 +1,38 @@
+# Лабораторна робота №3, пункт 4d: ConfigMap з параметрами застосунку.
+# Тут лежить усе нечутливе: адреси сервісів, імена, числові налаштування.
+# Паролі та сіль — окремо, у Secret (файл 02-secret.yaml).
+#
+# Параметри підключаються до контейнерів як змінні оточення
+# (див. envFrom / valueFrom у Deployment'ах).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: surveyservice-config
+  namespace: surveyservice
+  labels:
+    app.kubernetes.io/name: surveyservice
+    app.kubernetes.io/component: config
+    app.kubernetes.io/part-of: surveyservice
+data:
+  # ── Параметр 1: де шукати базу даних ──────────────────────────────────────
+  # postgres — це ім'я Service, kube-dns резолвить його всередині namespace
+  POSTGRES_HOST: "postgres"
+  POSTGRES_PORT: "5432"
+  POSTGRES_DB: "surveydb"
+  POSTGRES_USER: "survey"
+
+  # ── Параметр 2: де шукати Redis ───────────────────────────────────────────
+  REDIS_URL: "redis://redis:6379"
+
+  # ── Параметр 3: скільки секунд кешувати результати опитування ─────────────
+  # Зручно для демонстрації: змініть значення, застосуйте ConfigMap,
+  # перезапустіть под — і побачите нову поведінку кешу
+  RESULTS_CACHE_SECONDS: "5"
+
+  # ── Параметр 4: скільки зберігати позначку «цей виборець голосував» ───────
+  VOTE_TTL_SECONDS: "2592000"
+
+  # ── Параметр 5: розмір пулу з'єднань до PostgreSQL ────────────────────────
+  # У кластері реплік більше, ніж у docker compose, тому пул на под менший:
+  # 3 репліки × 5 з'єднань = 15, що з запасом вкладається в ліміт PostgreSQL
+  PG_POOL_MAX: "5"

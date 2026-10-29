@@ -1,0 +1,116 @@
+# Лабораторна робота №3, пункт 4b: Deployment для PostgreSQL.
+#
+# Чому тут 1 реплїка, а не 2: том типу ReadWriteOnce монтується лише одним
+# подом, і дві незалежні копії PostgreSQL над одним каталогом даних
+# пошкодили б базу. Повноцінна реплікація PostgreSQL — це окрема тема
+# (StatefulSet + streaming replication), поза межами цієї роботи.
+# Вимога «не менше 2 реплік» виконується для сервісів самого застосунку:
+# poll-api, vote-api і frontend (файли 22-24).
+#
+# strategy: Recreate — старий под має звільнити том, перш ніж стартує новий.
+# Типова стратегія RollingUpdate тут призвела б до того, що новий под
+# вічно чекав би на том, зайнятий старим.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: surveyservice
+  labels:
+    app.kubernetes.io/name: postgres
+    app.kubernetes.io/component: database
+    app.kubernetes.io/part-of: surveyservice
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      # selector мусить збігатися з labels шаблону пода нижче
+      app.kubernetes.io/name: postgres
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: postgres
+        app.kubernetes.io/component: database
+        app.kubernetes.io/part-of: surveyservice
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          imagePullPolicy: IfNotPresent
+
+          ports:
+            - name: postgres
+              containerPort: 5432
+
+          env:
+            # Нечутливі параметри — з ConfigMap
+            - name: POSTGRES_DB
+              valueFrom:
+                configMapKeyRef:
+                  name: surveyservice-config
+                  key: POSTGRES_DB
+            - name: POSTGRES_USER
+              valueFrom:
+                configMapKeyRef:
+                  name: surveyservice-config
+                  key: POSTGRES_USER
+            # Пароль — з Secret
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: surveyservice-secret
+                  key: POSTGRES_PASSWORD
+            # Дані в підкаталозі тому, а не в його корені: hostPath-том у
+            # minikube містить каталог lost+found, і initdb відмовляється
+            # працювати в непорожньому каталозі
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+            # Схема застосовується автоматично при першому старті
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+
+          # Пункт 4b: requests — скільки гарантовано виділити,
+          # limits — за яку межу не пускати
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+
+          # Пункт 4b: проби.
+          # readiness: чи готова база приймати запити — поки ні, Service
+          # не надсилає сюди трафік, і API бачать «базу недоступно»
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U $POSTGRES_USER -d $POSTGRES_DB"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+
+          # liveness: чи жива сама СУБД. Поріг вищий і період довший, ніж
+          # у readiness: перезапуск бази — дорога операція, і робити його
+          # через одну невдалу перевірку не варто
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U $POSTGRES_USER -d $POSTGRES_DB"]
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 5
+
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: postgres-data
+        - name: init
+          configMap:
+            name: postgres-init

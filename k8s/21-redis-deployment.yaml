@@ -1,0 +1,72 @@
+# Лабораторна робота №3, пункт 4b: Deployment для Redis.
+#
+# Як і PostgreSQL — одна реплїка через том ReadWriteOnce і стратегія
+# Recreate, щоб новий под не чекав на том, зайнятий старим.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: surveyservice
+  labels:
+    app.kubernetes.io/name: redis
+    app.kubernetes.io/component: cache
+    app.kubernetes.io/part-of: surveyservice
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: redis
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: redis
+        app.kubernetes.io/component: cache
+        app.kubernetes.io/part-of: surveyservice
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          imagePullPolicy: IfNotPresent
+
+          # appendonly yes — позначки голосування переживають перезапуск пода
+          args: ["redis-server", "--appendonly", "yes", "--dir", "/data"]
+
+          ports:
+            - name: redis
+              containerPort: 6379
+
+          volumeMounts:
+            - name: data
+              mountPath: /data
+
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi
+
+          # Проби: обидві через redis-cli ping, але readiness реагує швидше
+          readinessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            initialDelaySeconds: 3
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+
+          livenessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 5
+
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: redis-data

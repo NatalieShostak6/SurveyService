@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SurveyService — опитування</title>
+    <link rel="stylesheet" href="styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='13' font-size='13'>🗳️</text></svg>"
+    />
+  </head>
+  <body>
+    <header class="site-header">
+      <h1>SurveyService</h1>
+      <p class="tagline">Сервіс опитувань — лабораторні роботи з технологій DevOps</p>
+    </header>
+
+    <main>
+      <section class="panel">
+        <h2>Нове опитування</h2>
+        <form id="create-form" novalidate>
+          <label for="question">Питання</label>
+          <input
+            id="question"
+            name="question"
+            type="text"
+            maxlength="300"
+            placeholder="Який CI/CD-інструмент вам зручніший?"
+            required
+          />
+
+          <label>Варіанти відповіді</label>
+          <div id="options-list"></div>
+
+          <div class="form-actions">
+            <button type="button" id="add-option" class="secondary">
+              + Додати варіант
+            </button>
+            <button type="submit" class="primary">Створити опитування</button>
+          </div>
+
+          <p id="create-status" class="status" role="status"></p>
+        </form>
+      </section>
+
+      <section class="panel">
+        <h2>Опитування</h2>
+        <p id="list-status" class="status" role="status">Завантаження…</p>
+        <ul id="polls-list" class="polls"></ul>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <span id="health-poll" class="health">poll-api: …</span>
+      <span id="health-vote" class="health">vote-api: …</span>
+      <!-- Лабораторна робота №3: версії образів, видно процес rolling update -->
+      <span id="versions" class="versions">версії: …</span>
+    </footer>
+
+    <script src="app.js" type="module"></script>
+  </body>
+</html>

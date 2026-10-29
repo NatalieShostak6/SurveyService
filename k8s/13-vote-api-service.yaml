@@ -1,0 +1,21 @@
+# Лабораторна робота №3, пункт 4c: Service для vote-api.
+# Тип ClusterIP — зовнішній трафік іде через frontend.
+apiVersion: v1
+kind: Service
+metadata:
+  name: vote-api
+  namespace: surveyservice
+  labels:
+    app.kubernetes.io/name: vote-api
+    app.kubernetes.io/component: backend
+    app.kubernetes.io/part-of: surveyservice
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: vote-api
+  ports:
+    - name: http
+      # Збігається з nginx.conf: upstream vote_api { server vote-api:3002; }
+      port: 3002
+      targetPort: http
+      protocol: TCP

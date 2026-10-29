@@ -1,0 +1,41 @@
+# Лабораторна робота №3, пункт 4f: Ingress.
+#
+# Умова дозволяє обрати Ingress або NodePort. Тут описані обидва варіанти —
+# вони не конфліктують, бо Ingress направляє трафік у той самий Service
+# frontend, що вже доступний як NodePort.
+#
+# Потрібне доповнення minikube:
+#   minikube addons enable ingress
+#
+# Доступ з хоста (хост-ім'я не резолвиться саме собою — додайте запис):
+#   echo "$(minikube ip) surveyservice.local" | sudo tee -a /etc/hosts
+#   открыть http://surveyservice.local
+#
+# Якщо не хочеться правити /etc/hosts, працює і просто
+#   curl -H 'Host: surveyservice.local' http://$(minikube ip)/
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: surveyservice
+  namespace: surveyservice
+  labels:
+    app.kubernetes.io/name: surveyservice
+    app.kubernetes.io/component: ingress
+    app.kubernetes.io/part-of: surveyservice
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: surveyservice.local
+      http:
+        paths:
+          # Один маршрут на весь застосунок: розподіл між poll-api і
+          # vote-api робить nginx усередині пода frontend — так само, як
+          # у docker compose. Завдяки цьому той самий образ працює
+          # в обох середовищах без змін.
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  name: http

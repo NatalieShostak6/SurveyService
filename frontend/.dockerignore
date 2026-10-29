@@ -1,0 +1,15 @@
+Dockerfile
+.dockerignore
+.git
+.gitignore
+README.md
+node_modules
+
+# Лабораторна робота №2: ці файли потрібні лише кроку lint/test у CI,
+# у контейнер з nginx вони не мають потрапляти
+package.json
+package-lock.json
+eslint.config.js
+tests
+scripts
+dist

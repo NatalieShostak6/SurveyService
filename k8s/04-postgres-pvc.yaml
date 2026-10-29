@@ -1,0 +1,25 @@
+# Лабораторна робота №3, пункт 4g: PersistentVolumeClaim для компонента
+# зі станом. PostgreSQL зберігає дані на диску, тому том має жити окремо
+# від пода: під час rolling update, перезапуску чи видалення пода дані
+# мають залишитись.
+#
+# У minikube працює вбудований StorageClass `standard` (hostPath), який
+# створює том автоматично. StorageClass тут навмисно не вказаний —
+# використовується той, що в кластері позначений як default.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-data
+  namespace: surveyservice
+  labels:
+    app.kubernetes.io/name: postgres
+    app.kubernetes.io/component: database
+    app.kubernetes.io/part-of: surveyservice
+spec:
+  accessModes:
+    # ReadWriteOnce: том монтує лише один вузол. Для БД із єдиною реплікою
+    # цього достатньо, і саме цей режим підтримує hostPath у minikube.
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi

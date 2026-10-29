@@ -1,0 +1,22 @@
+# Лабораторна робота №3, пункт 4g: PersistentVolumeClaim для Redis.
+#
+# Redis у цьому проєкті — прискорювач, а не джерело істини: позначки
+# «виборець уже голосував» дублюються унікальним індексом у PostgreSQL.
+# Том усе одно потрібен: Redis запускається з appendonly yes, і без
+# постійного диска після перезапуску пода всі позначки зникли б, а кеш
+# результатів довелось би наповнювати заново.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: redis-data
+  namespace: surveyservice
+  labels:
+    app.kubernetes.io/name: redis
+    app.kubernetes.io/component: cache
+    app.kubernetes.io/part-of: surveyservice
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 512Mi

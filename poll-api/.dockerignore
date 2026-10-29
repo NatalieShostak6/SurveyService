@@ -1,0 +1,14 @@
+node_modules
+npm-debug.log*
+coverage
+.env
+.env.*
+Dockerfile
+.dockerignore
+.git
+.gitignore
+README.md
+
+# Увага: каталог tests навмисно НЕ ігнорується — він потрібен етапу `test`
+# у Dockerfile. У фінальний образ він усе одно не потрапляє, бо етап runtime
+# копіює лише src.

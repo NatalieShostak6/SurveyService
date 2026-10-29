@@ -1,0 +1,405 @@
+# Лабораторна робота №2: Continuous Integration
+#
+# Структура пайплайну:
+#
+#   node-services (матриця: poll-api, vote-api)  ─┐
+#   frontend                                     ─┤─▶ images ─▶ publish
+#                                                 │  (збірка    (лише push,
+#                                                 │   + Trivy)   ghcr.io)
+#   dockerfiles (hadolint)                       ─┘
+#
+# Завдання сервісів виконуються паралельно й незалежно (fail-fast: false),
+# тому падіння одного не скасовує решту — пункт 2 умови.
+
+name: CI
+
+on:
+  # Пункт 1: запуск при кожній зміні в Pull Request
+  pull_request:
+    branches: [main]
+  # ...і при push у робочу гілку
+  push:
+    branches: [main]
+    tags: ['v*']
+  # Ручний запуск — зручно для демонстрації викладачу
+  workflow_dispatch:
+
+# Мінімально необхідні права. Завдання publish розширює їх для себе окремо.
+permissions:
+  contents: read
+
+# Новий push у ту саму гілку скасовує попередній запуск — економія хвилин раннера
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  # ───────────────────────────────────────────────────────────────────────────
+  # Пункт 2: окреме завдання для кожного сервісу.
+  # poll-api і vote-api однотипні (обидва Node.js + Express), тому об'єднані
+  # через матрицю, як дозволяє умова.
+  # ───────────────────────────────────────────────────────────────────────────
+  node-services:
+    name: ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    strategy:
+      # Падіння poll-api не скасовує завдання vote-api
+      fail-fast: false
+      matrix:
+        service: [poll-api, vote-api]
+
+    # Інтеграційні тести потребують справжньої інфраструктури.
+    # GitHub Actions підіймає ці контейнери поруч із раннером.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: survey
+          POSTGRES_PASSWORD: survey
+          POSTGRES_DB: surveydb
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U survey -d surveydb"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    defaults:
+      run:
+        working-directory: ${{ matrix.service }}
+
+    steps:
+      - name: Отримати код
+        uses: actions/checkout@v4
+
+      - name: Налаштувати Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          # Пункт 2: кешування залежностей npm.
+          # Кеш свій для кожного сервісу — ключ будується з його package-lock.json
+          cache: npm
+          cache-dependency-path: ${{ matrix.service }}/package-lock.json
+
+      - name: Встановити залежності
+        run: npm ci
+
+      # Пункт 3: статичний аналіз. Крок блокуючий — ESLint завершується
+      # з кодом 1 при будь-якому порушенні й завалює все завдання.
+      - name: Статичний аналіз (ESLint)
+        run: npm run lint
+
+      # Пункт 2a: Build. Для інтерпретованого Node.js збірка — це packaging:
+      # npm pack створює tarball, який далі зберігається як артефакт.
+      - name: Збірка (packaging)
+        run: npm run build
+
+      # Пункт 2b: Test — юніт-тести, жодної інфраструктури не потребують
+      - name: Юніт-тести
+        run: npm test
+
+      # Пункт 2b: Test — інтеграційні тести проти справжніх PostgreSQL і Redis
+      - name: Застосувати схему БД
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f ../db/init/01-schema.sql
+        env:
+          DATABASE_URL: postgres://survey:survey@localhost:5432/surveydb
+
+      - name: Інтеграційні тести
+        run: npm run test:integration
+        env:
+          DATABASE_URL: postgres://survey:survey@localhost:5432/surveydb
+          REDIS_URL: redis://localhost:6379
+          VOTE_SALT: ci-test-salt
+
+      - name: Зберегти артефакт збірки
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.service }}-package
+          path: ${{ matrix.service }}/dist/*.tgz
+          retention-days: 7
+          if-no-files-found: error
+
+  # ───────────────────────────────────────────────────────────────────────────
+  # Frontend — окреме завдання: інший стек (статика + nginx), інші перевірки
+  # ───────────────────────────────────────────────────────────────────────────
+  frontend:
+    name: frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Отримати код
+        uses: actions/checkout@v4
+
+      - name: Налаштувати Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Встановити залежності
+        run: npm ci
+
+      # Пункт 3: блокуючий статичний аналіз браузерного коду
+      - name: Статичний аналіз (ESLint)
+        run: npm run lint
+
+      # Пункт 2a: Build — packaging статики в dist/
+      - name: Збірка статики
+        run: npm run build
+        env:
+          APP_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || format('0.0.0-{0}', github.sha) }}
+
+      # Пункт 2b: Test — узгодженість шляхів у app.js і nginx.conf
+      - name: Тести
+        run: npm test
+
+      # Перевірка синтаксису nginx.conf справжнім nginx.
+      # Імена poll-api / vote-api у CI не резолвляться, тому підміняємо
+      # upstream-адреси на локальні — перевіряємо саме синтаксис.
+      - name: Перевірити синтаксис nginx.conf
+        run: |
+          mkdir -p /tmp/nginx-check
+          sed -e 's|server poll-api:3001;|server 127.0.0.1:3001;|' \
+              -e 's|server vote-api:3002;|server 127.0.0.1:3002;|' \
+              nginx.conf > /tmp/nginx-check/default.conf
+          docker run --rm \
+            -v /tmp/nginx-check/default.conf:/etc/nginx/conf.d/default.conf:ro \
+            -v "$PWD/proxy-common.conf:/etc/nginx/proxy-common.conf:ro" \
+            nginx:1.30-alpine nginx -t
+
+      - name: Зберегти артефакт збірки
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+          retention-days: 7
+          if-no-files-found: error
+
+  # ───────────────────────────────────────────────────────────────────────────
+  # Пункт 3: статичний аналіз Dockerfile — окремо від коду сервісів,
+  # виконується паралельно з ними
+  # ───────────────────────────────────────────────────────────────────────────
+  dockerfiles:
+    name: hadolint (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [poll-api, vote-api, frontend]
+
+    steps:
+      - name: Отримати код
+        uses: actions/checkout@v4
+
+      - name: Перевірити Dockerfile
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: ${{ matrix.service }}/Dockerfile
+          # Порушення завалюють завдання — крок блокуючий
+          failure-threshold: warning
+
+  # ───────────────────────────────────────────────────────────────────────────
+  # Пункт 4: збірка контейнерних образів.
+  # Залежить від успішного завершення всіх завдань збірки й тестування.
+  # Образ лише збирається в межах раннера — без публікації.
+  # ───────────────────────────────────────────────────────────────────────────
+  images:
+    name: образ ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: [node-services, frontend, dockerfiles]
+
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [poll-api, vote-api, frontend]
+
+    steps:
+      - name: Отримати код
+        uses: actions/checkout@v4
+
+      - name: Налаштувати Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Визначити версію
+        id: version
+        run: |
+          # Для git-тега v1.0.0 версія = 1.0.0, інакше — коміт
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            echo "value=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "value=0.0.0-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Зібрати образ (локально, без публікації)
+        uses: docker/build-push-action@v6
+        with:
+          context: ./${{ matrix.service }}
+          target: runtime
+          push: false
+          load: true
+          tags: surveyservice-${{ matrix.service }}:ci
+          build-args: |
+            APP_VERSION=${{ steps.version.outputs.value }}
+            GIT_COMMIT=${{ github.sha }}
+          # Кеш шарів між запусками пайплайну
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,scope=${{ matrix.service }},mode=max
+
+      # Пункт 4 (рекомендовано): сканування на вразливості як блокуючий крок
+      # перед публікацією
+      - name: Сканувати образ (Trivy)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: surveyservice-${{ matrix.service }}:ci
+          format: table
+          # Крок блокуючий: критичні та високі вразливості завалюють завдання
+          exit-code: '1'
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          vuln-type: os,library
+
+      # Образ, який не стартує, не має доходити до реєстру.
+      # Повноцінної інфраструктури тут немає — перевіряємо лише, що процес
+      # піднімається і не падає одразу.
+      - name: Перевірити, що контейнер стартує
+        run: |
+          # nginx резолвить імена бекендів ще при читанні конфігурації,
+          # тому для frontend підставляємо заглушки через --add-host
+          docker run -d --name smoke \
+            --add-host poll-api:127.0.0.1 \
+            --add-host vote-api:127.0.0.1 \
+            surveyservice-${{ matrix.service }}:ci
+          sleep 5
+
+          if [ -z "$(docker ps -q --filter name=smoke)" ]; then
+            echo "::error::Контейнер ${{ matrix.service }} завершився одразу після старту"
+            docker logs smoke
+            docker rm -f smoke
+            exit 1
+          fi
+
+          docker logs smoke
+          docker rm -f smoke
+
+  # ───────────────────────────────────────────────────────────────────────────
+  # Пункт 5: публікація образів у GitHub Container Registry.
+  # Виконується лише для push у гілку чи тег — для Pull Request публікації немає.
+  # ───────────────────────────────────────────────────────────────────────────
+  publish:
+    name: публікація ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: images
+    if: github.event_name == 'push'
+
+    permissions:
+      contents: read
+      # Право запису в ghcr.io видається самому завданню через GITHUB_TOKEN,
+      # жодних облікових даних у репозиторії не зберігається
+      packages: write
+
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [poll-api, vote-api, frontend]
+
+    steps:
+      - name: Отримати код
+        uses: actions/checkout@v4
+
+      - name: Налаштувати Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Автентифікація в ghcr.io
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Визначити ім'я образу та версію
+        id: meta
+        run: |
+          # ghcr.io приймає лише імена в нижньому регістрі
+          owner=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          echo "image=${{ env.REGISTRY }}/$owner/surveyservice-${{ matrix.service }}" >> "$GITHUB_OUTPUT"
+
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=0.0.0-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Зібрати теги
+        id: tags
+        run: |
+          image='${{ steps.meta.outputs.image }}'
+          # Пункт 5: унікальний тег збірки — повний SHA коміту
+          tags="$image:${{ github.sha }}"
+          # ...і другий унікальний тег — номер запуску пайплайну
+          tags="$tags,$image:build-${{ github.run_number }}"
+
+          # Тег latest — виключно для основної гілки
+          if [ '${{ github.ref }}' = 'refs/heads/main' ]; then
+            tags="$tags,$image:latest"
+          fi
+
+          # Для git-тега v1.0.0 додаємо тег версії 1.0.0 —
+          # саме такі образи використовує лабораторна робота №3
+          if [ '${{ github.ref_type }}' = 'tag' ]; then
+            tags="$tags,$image:${{ steps.meta.outputs.version }}"
+          fi
+
+          echo "list=$tags" >> "$GITHUB_OUTPUT"
+          echo "Теги: $tags"
+
+      - name: Зібрати та опублікувати
+        uses: docker/build-push-action@v6
+        with:
+          context: ./${{ matrix.service }}
+          target: runtime
+          push: true
+          tags: ${{ steps.tags.outputs.list }}
+          build-args: |
+            APP_VERSION=${{ steps.meta.outputs.version }}
+            GIT_COMMIT=${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,scope=${{ matrix.service }},mode=max
+
+      - name: Підсумок у вигляді звіту
+        run: |
+          {
+            echo "### Опубліковано: ${{ matrix.service }}"
+            echo
+            echo '```'
+            echo '${{ steps.tags.outputs.list }}' | tr ',' '\n'
+            echo '```'
+            echo
+            echo "Перевірка:"
+            echo '```bash'
+            echo "docker pull ${{ steps.meta.outputs.image }}:${{ github.sha }}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

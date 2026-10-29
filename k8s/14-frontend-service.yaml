@@ -1,0 +1,32 @@
+# Лабораторна робота №3, пункт 4c і 4f: Service для frontend.
+#
+# Тип NodePort: єдина точка входу застосунку, тому потрібен доступ і
+# всередині кластера, і з хоста. NodePort дає обидва:
+#   - усередині: http://frontend  (ClusterIP працює й для NodePort)
+#   - з хоста:   minikube service frontend -n surveyservice
+#
+# Паралельно описаний Ingress (30-ingress.yaml) — умова дозволяє будь-що
+# з двох, але вони не конфліктують: Ingress звертається до цього ж Service.
+# NodePort лишається як простіший шлях, що працює навіть без доповнення
+# ingress у minikube.
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: surveyservice
+  labels:
+    app.kubernetes.io/name: frontend
+    app.kubernetes.io/component: web
+    app.kubernetes.io/part-of: surveyservice
+spec:
+  type: NodePort
+  selector:
+    app.kubernetes.io/name: frontend
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      # Фіксований порт вузла, щоб адреса не змінювалася між розгортаннями.
+      # Діапазон, дозволений Kubernetes: 30000-32767.
+      nodePort: 30080
+      protocol: TCP

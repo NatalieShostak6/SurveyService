@@ -1,0 +1,28 @@
+# Лабораторна робота №3, пункт 4c: Service для PostgreSQL.
+#
+# Тип ClusterIP: база потрібна лише сервісам усередині кластера, назовні її
+# свідомо не випускаємо. Ім'я `postgres` стає DNS-іменем усередині
+# namespace — саме його API отримують через POSTGRES_HOST у ConfigMap.
+#
+# Service'и описані у файлах 10-14, а Deployment'и — у 20-24. Порядок не
+# випадковий: frontend (nginx) резолвить імена poll-api і vote-api ще при
+# читанні конфігурації, тому Service має існувати раніше за под nginx.
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: surveyservice
+  labels:
+    app.kubernetes.io/name: postgres
+    app.kubernetes.io/component: database
+    app.kubernetes.io/part-of: surveyservice
+spec:
+  type: ClusterIP
+  selector:
+    # Має збігатися з labels пода в 20-postgres-deployment.yaml
+    app.kubernetes.io/name: postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+      protocol: TCP

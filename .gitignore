@@ -1,0 +1,26 @@
+# Залежності
+node_modules/
+
+# Артефакти збірки (лабораторна робота №2: npm pack / frontend build)
+dist/
+*.tgz
+
+# Змінні оточення — у репозиторій потрапляє лише .env.example
+.env
+.env.local
+.env.*.local
+
+# Логи
+*.log
+npm-debug.log*
+
+# Покриття тестами
+coverage/
+.nyc_output/
+
+# Редактори та ОС
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db

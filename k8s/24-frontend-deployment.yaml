@@ -1,0 +1,83 @@
+# Лабораторна робота №3, пункт 4b: Deployment веб-інтерфейсу.
+#
+# Оновлення до другої версії (пункт 6c):
+#   kubectl -n surveyservice set image deployment/frontend \
+#     frontend=surveyservice-frontend:1.1.0
+#
+# Версію видно прямо в браузері — у підвалі сторінки, тому саме на цьому
+# сервісі найзручніше демонструвати rolling update.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: surveyservice
+  labels:
+    app.kubernetes.io/name: frontend
+    app.kubernetes.io/component: web
+    app.kubernetes.io/part-of: surveyservice
+    app.kubernetes.io/version: "1.0.0"
+spec:
+  replicas: 2
+
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: frontend
+
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: frontend
+        app.kubernetes.io/component: web
+        app.kubernetes.io/part-of: surveyservice
+    spec:
+      containers:
+        - name: frontend
+          image: surveyservice-frontend:1.0.0
+          imagePullPolicy: IfNotPresent
+
+          ports:
+            - name: http
+              containerPort: 80
+
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+
+          # Проби звертаються до /healthz — її віддає сам nginx, без
+          # звернення до бекендів. Якби проба йшла через проксі, падіння
+          # API перезапускало б под з інтерфейсом, який насправді живий.
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 15
+            timeoutSeconds: 3
+            failureThreshold: 3
+
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 2
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+
+          # Примітка: runAsNonRoot тут не вказано свідомо. Офіційний образ
+          # nginx стартує головний процес під root (щоб прив'язатися до
+          # порту 80 і писати в /var/cache/nginx), а робочі процеси вже
+          # перемикає на користувача nginx. Для запуску повністю без root
+          # потрібен образ nginxinc/nginx-unprivileged і порт 8080.
+          securityContext:
+            allowPrivilegeEscalation: false

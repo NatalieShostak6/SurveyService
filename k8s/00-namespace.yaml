@@ -1,0 +1,12 @@
+# Лабораторна робота №3, пункт 3: окремий namespace для проєкту.
+# Усі інші об'єкти створюються лише в ньому — жодного ресурсу в default.
+#
+# Файл має префікс 00, щоб `kubectl apply -f k8s/` застосував його першим:
+# kubectl обробляє файли каталогу за алфавітом.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: surveyservice
+  labels:
+    app.kubernetes.io/name: surveyservice
+    app.kubernetes.io/part-of: surveyservice
