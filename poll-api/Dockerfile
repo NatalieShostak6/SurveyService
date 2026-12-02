@@ -53,9 +53,13 @@ LABEL org.opencontainers.image.title="surveyservice-poll-api" \
 
 WORKDIR /app
 
+# Базовий образ node:alpine перезбирається рідше, ніж виходять патчі Alpine
+# (busybox, openssl), тому підтягуємо вже доступні виправлення — інакше
+# Trivy блокує збірку в CI.
 # npm, вбудований у базовий образ, у runtime не потрібен (контейнер запускає
 # лише node), а його власні залежності Trivy позначає як вразливі
-RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
+RUN apk upgrade --no-cache \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 
 # node:alpine уже містить непривілейованого користувача node — працюємо під ним
 COPY --from=deps --chown=node:node /app/node_modules ./node_modules
