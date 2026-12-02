@@ -49,7 +49,7 @@ minikube image ls | grep surveyservice
 > **Варіант з реєстром.** Якщо берете образи з ghcr.io (опубліковані
 > лабораторною №2), замініть `image:` у файлах `k8s/22-*.yaml`,
 > `k8s/23-*.yaml`, `k8s/24-*.yaml` на
-> `ghcr.io/<ваш-нік>/surveyservice-<сервіс>:1.0.0`. Для приватного пакета
+> `ghcr.io/natalieshostak6/surveyservice-<сервіс>:1.0.0`. Для приватного пакета
 > знадобиться ще Secret типу `docker-registry` і `imagePullSecrets`.
 
 ---

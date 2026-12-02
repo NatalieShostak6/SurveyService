@@ -152,9 +152,9 @@ push у `main` і push тега `v*`.
 Опубліковані образи:
 
 ```
-ghcr.io/<ваш-нік>/surveyservice-poll-api
-ghcr.io/<ваш-нік>/surveyservice-vote-api
-ghcr.io/<ваш-нік>/surveyservice-frontend
+ghcr.io/natalieshostak6/surveyservice-poll-api
+ghcr.io/natalieshostak6/surveyservice-vote-api
+ghcr.io/natalieshostak6/surveyservice-frontend
 ```
 
 Теги: повний SHA коміту, `build-<номер запуску>`, `latest` (лише для

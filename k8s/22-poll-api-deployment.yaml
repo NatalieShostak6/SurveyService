@@ -9,7 +9,7 @@
 # Образ береться локальний, завантажений у minikube через
 # `minikube image load` (див. ./scripts/build-images.sh). Щоб узяти образ
 # з реєстру, замініть image на
-#   ghcr.io/<ваш-нік>/surveyservice-poll-api:1.0.0
+#   ghcr.io/natalieshostak6/surveyservice-poll-api:1.0.0
 apiVersion: apps/v1
 kind: Deployment
 metadata:

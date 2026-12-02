@@ -19,7 +19,7 @@ git init
 git add .
 git commit -m "Лабораторні 1-3: мікросервіси, CI/CD, Kubernetes"
 git branch -M main
-git remote add origin https://github.com/<ваш-нік>/SurveyService.git
+git remote add origin https://github.com/NatalieShostak6/SurveyService.git
 git push -u origin main
 ```
 
@@ -142,17 +142,17 @@ cd poll-api && npm run lint
 Готові образи:
 
 ```
-ghcr.io/<ваш-нік>/surveyservice-poll-api
-ghcr.io/<ваш-нік>/surveyservice-vote-api
-ghcr.io/<ваш-нік>/surveyservice-frontend
+ghcr.io/natalieshostak6/surveyservice-poll-api
+ghcr.io/natalieshostak6/surveyservice-vote-api
+ghcr.io/natalieshostak6/surveyservice-frontend
 ```
 
 **Перевірка працездатності** (пункт 5 умови):
 
 ```bash
-# за потреби: echo $GITHUB_TOKEN | docker login ghcr.io -u <ваш-нік> --password-stdin
-docker pull ghcr.io/<ваш-нік>/surveyservice-poll-api:latest
-docker run --rm -p 3001:3001 ghcr.io/<ваш-нік>/surveyservice-poll-api:latest
+# за потреби: echo $GITHUB_TOKEN | docker login ghcr.io -u NatalieShostak6 --password-stdin
+docker pull ghcr.io/natalieshostak6/surveyservice-poll-api:latest
+docker run --rm -p 3001:3001 ghcr.io/natalieshostak6/surveyservice-poll-api:latest
 curl localhost:3001/version
 ```
 
