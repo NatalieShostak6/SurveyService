@@ -1,0 +1,74 @@
+# Середовище production (prod).
+#
+#   helm install survey ./charts/surveyservice -n surveyservice \
+#     --create-namespace -f ./charts/surveyservice/values-prod.yaml
+#
+# Паролів тут немає навмисно: при першому встановленні чарт генерує їх сам,
+# або їх передають з оточення CI:
+#   --set secrets.postgresPassword=$env:PG_PASSWORD --set secrets.voteSalt=$env:VOTE_SALT
+
+# Випущена й перевірена версія (git-тег v1.0.0), а не збірка з main
+image:
+  tag: "1.0.0"
+
+# Три репліки кожного сервісу застосунку: под можна втратити або оновити
+# без простою (RollingUpdate з maxUnavailable: 0)
+pollApi:
+  replicaCount: 3
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 384Mi
+
+voteApi:
+  replicaCount: 3
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 384Mi
+
+frontend:
+  replicaCount: 3
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 250m
+      memory: 192Mi
+
+# Розмір томів у prod такий самий, як у dev: збільшити PVC оновленням
+# релізу в minikube не вийде (StorageClass standard не розширює томи)
+postgres:
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+
+redis:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 384Mi
+
+# Довший кеш результатів — менше навантаження на PostgreSQL
+config:
+  resultsCacheSeconds: 15
+
+# Публічний вхід — через Ingress за доменним ім'ям
+ingress:
+  enabled: true
+  className: nginx
+  host: surveyservice.local

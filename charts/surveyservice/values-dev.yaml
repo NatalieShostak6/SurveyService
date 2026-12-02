@@ -1,0 +1,51 @@
+# Середовище розробки (dev).
+#
+# Типові значення values.yaml уже розраховані на dev, тому тут явно
+# зафіксовано лише те, чим dev відрізняється від prod. Так обидва файли
+# легко порівняти, а dev не зміниться, якщо хтось поправить values.yaml.
+#
+#   helm install survey ./charts/surveyservice -n surveyservice \
+#     --create-namespace -f ./charts/surveyservice/values-dev.yaml
+
+# Свіжа збірка з гілки main — те, що зараз розробляється
+image:
+  tag: "build-9"
+
+# По одній репліці: економимо ресурси ноутбука
+pollApi:
+  replicaCount: 1
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 300m
+      memory: 256Mi
+
+voteApi:
+  replicaCount: 1
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 300m
+      memory: 256Mi
+
+frontend:
+  replicaCount: 1
+  resources:
+    requests:
+      cpu: 25m
+      memory: 32Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+
+# Короткий кеш результатів — одразу видно наслідок кожного голосу
+config:
+  resultsCacheSeconds: 5
+
+# Без Ingress: у dev застосунок відкривають через NodePort
+ingress:
+  enabled: false

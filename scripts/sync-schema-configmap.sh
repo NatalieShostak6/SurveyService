@@ -52,6 +52,12 @@ HEADER
 
 echo "Оновлено $TARGET зі $SCHEMA"
 
+# Лабораторна робота №4: Helm-чарт читає схему з власного каталогу files/
+# (.Files.Get бачить лише файли всередині чарта), тому копія потрібна й там
+CHART_SCHEMA=charts/surveyservice/files/01-schema.sql
+cp "$SCHEMA" "$CHART_SCHEMA"
+echo "Оновлено $CHART_SCHEMA"
+
 # Перевірка, що вийшов коректний YAML
 if command -v python3 >/dev/null 2>&1; then
   python3 -c "import yaml,sys; yaml.safe_load(open('$TARGET')); print('YAML коректний')"
