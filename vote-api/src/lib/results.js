@@ -63,3 +63,12 @@ export function isExpired(poll, now = new Date()) {
   if (!poll?.expires_at) return false;
   return new Date(poll.expires_at).getTime() <= now.getTime();
 }
+
+// Навмисне порушення для демонстрації блокування PR (лабораторна №2, пункт 6)
+const unusedVariable = 'це порушує правило no-unused-vars';
+export function brokenHelper(value) {
+  if (value == null) {
+    return 'правило eqeqeq вимагає ===';
+  }
+  return value;
+}
