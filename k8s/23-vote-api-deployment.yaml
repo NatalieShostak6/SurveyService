@@ -146,8 +146,20 @@ spec:
             periodSeconds: 3
             failureThreshold: 20
 
+          # Пауза перед SIGTERM — див. пояснення в 22-poll-api-deployment.yaml
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+
+          # runAsNonRoot вимагає числового UID: користувача, заданого в образі
+          # іменем (USER node), kubelet перевірити не може і контейнер не
+          # створює (CreateContainerConfigError). 1000 — UID користувача node
+          # в образі node:alpine.
           securityContext:
             allowPrivilegeEscalation: false
             runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
             capabilities:
               drop: ["ALL"]
