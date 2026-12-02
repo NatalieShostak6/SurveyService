@@ -74,6 +74,13 @@ spec:
             timeoutSeconds: 3
             failureThreshold: 3
 
+          # Пауза перед SIGTERM — див. пояснення в 22-poll-api-deployment.yaml.
+          # Тут вона захищає запити, що приходять через ingress-nginx.
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+
           # Примітка: runAsNonRoot тут не вказано свідомо. Офіційний образ
           # nginx стартує головний процес під root (щоб прив'язатися до
           # порту 80 і писати в /var/cache/nginx), а робочі процеси вже

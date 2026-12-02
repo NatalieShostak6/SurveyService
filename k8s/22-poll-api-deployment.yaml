@@ -155,8 +155,23 @@ spec:
             periodSeconds: 3
             failureThreshold: 20
 
+          # Пауза перед SIGTERM. Без неї процес завершується раніше, ніж
+          # kube-proxy прибере под з EndpointSlice, і кілька нових з'єднань
+          # ідуть на вже неіснуючий под — під час rolling update з'являються
+          # таймаути. sleep — вбудована дія kubelet, shell в образі не потрібен.
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+
+          # runAsNonRoot вимагає числового UID: користувача, заданого в образі
+          # іменем (USER node), kubelet перевірити не може і контейнер не
+          # створює (CreateContainerConfigError). 1000 — UID користувача node
+          # в образі node:alpine.
           securityContext:
             allowPrivilegeEscalation: false
             runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
             capabilities:
               drop: ["ALL"]
