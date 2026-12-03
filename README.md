@@ -10,6 +10,7 @@
 | №3 | Розгортання в Kubernetes | `k8s/`, [`docs/lab3-report.md`](docs/lab3-report.md) |
 | №4 | Пакування в Helm-чарт | `charts/surveyservice/`, [`charts/surveyservice/README.md`](charts/surveyservice/README.md) |
 | №5 | GitOps з Argo CD | окремий репозиторій [surveyservice-gitops](https://github.com/NatalieShostak6/surveyservice-gitops) |
+| №6 | Progressive delivery: canary з Argo Rollouts | [surveyservice-gitops](https://github.com/NatalieShostak6/surveyservice-gitops): `argocd-apps/argo-rollouts.yaml`, `charts/surveyservice/templates/rollout.yaml` |
 
 ---
 
@@ -348,6 +349,17 @@ helm uninstall survey -n surveyservice
 і в `/version` кожного сервісу. Чарт у `charts/surveyservice/` цього
 репозиторію лишається як результат лабораторної №4; розгортанням керує
 його копія в `surveyservice-gitops`.
+
+### Поступовий реліз (лабораторна №6)
+
+У `surveyservice-gitops` poll-api, vote-api і frontend розгортаються
+об'єктами `Rollout` (Argo Rollouts) зі стратегією canary: нова версія
+спершу отримує 25 % подів і чекає ручного `promote`, далі 50 % і 75 % з
+паузами по 30 с. Реліз можна скасувати `abort` на будь-якому кроці.
+
+З версії 1.2.0 підвал сторінки показує не лише версію кожного API, а й
+под, що відповів: `poll-api 1.2.0 (64b7cb499f-ff9dh)` — хеш ReplicaSet і
+id пода. Під час canary видно, що запити потрапляють на поди обох версій.
 
 ---
 
