@@ -8,6 +8,7 @@
 | №1 | Контейнеризація мікросервісів | `Dockerfile`, `docker-compose.yml` |
 | №2 | Continuous Integration | `.github/workflows/ci.yml`, [`docs/lab2-ci.md`](docs/lab2-ci.md) |
 | №3 | Розгортання в Kubernetes | `k8s/`, [`docs/lab3-report.md`](docs/lab3-report.md) |
+| №4 | Пакування в Helm-чарт | `charts/surveyservice/`, [`charts/surveyservice/README.md`](charts/surveyservice/README.md) |
 
 ---
 
@@ -301,6 +302,31 @@ rolling update.
 
 ---
 
+## Helm (лабораторна №4)
+
+Ті самі об'єкти, що й у `k8s/`, зібрані в чарт `charts/surveyservice/`
+з параметрами для двох середовищ. Чарт ставиться на чистий кластер однією
+командою: образи беруться з ghcr.io, namespace створює Helm.
+
+```powershell
+# dev: по 1 репліці, образи build-9, без Ingress
+helm install survey ./charts/surveyservice -n surveyservice --create-namespace `
+  -f ./charts/surveyservice/values-dev.yaml
+
+# prod: по 3 репліки, образи 1.0.0, Ingress surveyservice.local
+helm upgrade survey ./charts/surveyservice -n surveyservice `
+  -f ./charts/surveyservice/values-prod.yaml
+
+helm test survey -n surveyservice --logs
+helm uninstall survey -n surveyservice
+```
+
+Таблиця параметрів, різниця між `version` і `appVersion`, пріоритет
+значень, хук і тест релізу — у
+[`charts/surveyservice/README.md`](charts/surveyservice/README.md).
+
+---
+
 ## API
 
 ### poll-api
@@ -373,6 +399,7 @@ SurveyService/
 ├── .trivyignore               виключення для сканера    (лаб. №2)
 ├── db/init/01-schema.sql      схема + демонстраційні дані
 ├── k8s/                       манифести Kubernetes      (лаб. №3)
+├── charts/surveyservice/      Helm-чарт                 (лаб. №4)
 ├── scripts/
 │   ├── build-images.sh        збірка версій 1.0.0 і 1.1.0
 │   └── sync-schema-configmap.sh
