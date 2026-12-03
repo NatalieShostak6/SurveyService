@@ -9,6 +9,7 @@
 | №2 | Continuous Integration | `.github/workflows/ci.yml`, [`docs/lab2-ci.md`](docs/lab2-ci.md) |
 | №3 | Розгортання в Kubernetes | `k8s/`, [`docs/lab3-report.md`](docs/lab3-report.md) |
 | №4 | Пакування в Helm-чарт | `charts/surveyservice/`, [`charts/surveyservice/README.md`](charts/surveyservice/README.md) |
+| №5 | GitOps з Argo CD | окремий репозиторій [surveyservice-gitops](https://github.com/NatalieShostak6/surveyservice-gitops) |
 
 ---
 
@@ -324,6 +325,29 @@ helm uninstall survey -n surveyservice
 Таблиця параметрів, різниця між `version` і `appVersion`, пріоритет
 значень, хук і тест релізу — у
 [`charts/surveyservice/README.md`](charts/surveyservice/README.md).
+
+---
+
+## GitOps з Argo CD (лабораторна №5)
+
+Опис розгортання винесено в окремий репозиторій конфігурації
+[NatalieShostak6/surveyservice-gitops](https://github.com/NatalieShostak6/surveyservice-gitops):
+там лежать копія чарта з `charts/surveyservice/`, файл значень для minikube
+і об'єкти `Application` для Argo CD. Кластер приводить до описаного в Git
+стану сам Argo CD, без `helm upgrade --install`.
+
+Цей репозиторій відповідає за код і образи, репозиторій конфігурації — за
+те, яка версія розгорнута:
+
+1. зміна коду → PR → злиття в `main`;
+2. git-тег `vX.Y.Z` → CI публікує образи `ghcr.io/natalieshostak6/surveyservice-*:X.Y.Z`;
+3. у `surveyservice-gitops` змінюється `image.tag` в `envs/minikube/values.yaml`,
+   commit і push → Argo CD сам перерозгортає застосунок.
+
+Версію видно в бейджі поруч із заголовком сторінки, у підвалі сторінки
+і в `/version` кожного сервісу. Чарт у `charts/surveyservice/` цього
+репозиторію лишається як результат лабораторної №4; розгортанням керує
+його копія в `surveyservice-gitops`.
 
 ---
 

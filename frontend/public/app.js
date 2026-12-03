@@ -28,6 +28,7 @@ const els = {
   healthPoll: document.getElementById('health-poll'),
   healthVote: document.getElementById('health-vote'),
   versions: document.getElementById('versions'),
+  appVersion: document.getElementById('app-version'),
 };
 
 const MAX_OPTIONS = 10;
@@ -304,18 +305,32 @@ async function refreshVersions() {
     { url: API.versionVote, label: 'vote-api' },
   ];
 
-  const parts = await Promise.all(
+  const results = await Promise.all(
     sources.map(async ({ url, label }) => {
       try {
         const body = await request(url);
-        return `${label} ${body.version}`;
+        return { label, version: body.version };
       } catch {
-        return `${label} ?`;
+        return { label, version: null };
       }
     }),
   );
 
-  els.versions.textContent = parts.join(' · ');
+  els.versions.textContent = results
+    .map(({ label, version }) => `${label} ${version ?? '?'}`)
+    .join(' · ');
+  showAppVersion(results[0].version);
+}
+
+/**
+ * Лабораторна робота №5: версія інтерфейсу — бейдж поруч із заголовком.
+ * Після оновлення через Argo CD нову версію видно одразу вгорі сторінки.
+ * Випущена версія (1.1.0) показується як «v1.1.0», збірка з main — як є.
+ */
+function showAppVersion(version) {
+  if (!version) return;
+  els.appVersion.textContent = /^\d+\.\d+\.\d+$/.test(version) ? `v${version}` : version;
+  els.appVersion.hidden = false;
 }
 
 /* ---------- старт ---------- */
