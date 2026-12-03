@@ -309,7 +309,7 @@ async function refreshVersions() {
     sources.map(async ({ url, label }) => {
       try {
         const body = await request(url);
-        return { label, version: body.version };
+        return { label, version: body.version, pod: body.pod };
       } catch {
         return { label, version: null };
       }
@@ -317,9 +317,25 @@ async function refreshVersions() {
   );
 
   els.versions.textContent = results
-    .map(({ label, version }) => `${label} ${version ?? '?'}`)
+    .map(({ label, version, pod }) => {
+      const where = shortPodName(pod);
+      return `${label} ${version ?? '?'}${where ? ` (${where})` : ''}`;
+    })
     .join(' · ');
   showAppVersion(results[0].version);
+}
+
+/**
+ * Версія 1.2.0: який под відповів. Ім'я пода, напр.
+ * «surveyservice-poll-api-64b7cb499f-ff9dh», скорочується до двох останніх
+ * частин: хеш ReplicaSet (тобто версія шаблону пода) і id пода. Під час
+ * canary-релізу видно, що запити потрапляють то на старі, то на нові поди.
+ * Статичний version.json пода не повідомляє — для ui нічого не додається.
+ */
+function shortPodName(pod) {
+  if (typeof pod !== 'string' || !pod) return '';
+  const parts = pod.split('-');
+  return parts.length > 2 ? parts.slice(-2).join('-') : pod;
 }
 
 /**
